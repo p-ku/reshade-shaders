@@ -29,7 +29,7 @@
 #endif
 
 #if CHROMATIC_ABERRATION | (FILM_GRAIN & !THREE_CHANNEL_GRAIN)
-#if defined(__RENDERER__) && (__RENDERER__ < 0xa000)
+#if __RENDERER__ < 0xa000
 float WhiteNoise1(float2 p2, float seed) {
   float3 p3 = frac(float3(p2, seed) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -50,7 +50,7 @@ float WhiteNoise1(float2 p, uint seed) {
 #endif
 #endif
 #if THREE_CHANNEL_GRAIN
-#if defined(__RENDERER__) && (__RENDERER__ < 0xa000)
+#if __RENDERER__ < 0xa000
 float3 WhiteNoise3(float2 p2, float seed) {
   float3 p3 = frac(float3(p2, seed) * float3(0.1031, 0.1030, 0.0973));
   p3 += dot(p3, p3.yxz + 33.33);

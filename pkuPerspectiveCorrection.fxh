@@ -244,23 +244,56 @@ float3 applyBorder(float3 color, float2 viewCoordDistort) {
   return mad(-color, GetBorderMask(viewCoordDistort), color);
 }
 
+#if __RENDERER__ >= 0xa000 // sopt: pixel shader math to the vertex shader
+                           // sopt_VS_PS_Texture_Gen (1 flat (uniforms only);
+                           // calls F__pku_VS of pku.fxh:6)
+void sopt_VS_PS_Texture_Gen(in uint id : SV_VertexID,
+                            out float4 pos : SV_Position,
+                            out float2 uv : TEXCOORD,
+                            out float2 viewCoord : TEXCOORD1,
+                            nointerpolation out float4 sopt_f0 : TEXCOORD2) {
+  pku_VS(id, pos, uv, viewCoord);
+  sopt_f0 = 0.0;
+  sopt_f0.x = ZoomFactor * (cos(float(GameFov) * 0.008726646) /
+                            sin(float(GameFov) * 0.008726646));
+}
+
+float PS_Texture_Gen(float4 pos : SV_POSITION, float2 uv : TEXCOORD,
+                     nointerpolation float4 sopt_f0 : TEXCOORD2)
+#else
 float PS_Texture_Gen(float4 pos : SV_POSITION, float2 uv : TEXCOORD)
+#endif
     : SV_Target {
   float2 viewProp = normalize(BUFFER_SCREEN_SIZE);
-#if defined(__RENDERER__) && (__RENDERER__ < 0xa000)
+#if __RENDERER__ < 0xa000
   float radius = (pos.y + pos.x / (LUT_SIZE - 1f)) / LUT_SIZE;
 #else
   float radius = (-0.5f + pos.y + pos.x / (LUT_SIZE - 1f)) / LUT_SIZE;
 #endif
   float omega = getOmega(viewProp);
+#if __RENDERER__ >= 0xa000 && !LIVE_LUT && !__RESHADE_PERFORMANCE_MODE__
+  // sopt: pixel shader math to the
+  // vertex shader
+  // sopt_VS_PS_Texture_Gen (1 flat
+  // (uniforms only); calls F__pku_VS
+  // of pku.fxh:6)
+  float fs = omega * sopt_f0.x;
+#else
   float fs = getFs(omega);
+#endif
   return calculateCorrection(radius, viewProp, omega, fs);
 }
 
 #if !LIVE_LUT
 technique CreateCorrectionLUT {
   pass {
+#if __RENDERER__ >= 0xa000 // sopt: pixel shader math to the vertex shader
+                           // sopt_VS_PS_Texture_Gen (1 flat (uniforms only);
+                           // calls F__pku_VS of pku.fxh:6)
+    VertexShader = sopt_VS_PS_Texture_Gen; // the included fullscreen‐quad VS
+#else
     VertexShader = pku_VS; // the included fullscreen‐quad VS
+#endif
     PixelShader = PS_Texture_Gen;
     RenderTarget = PCTex; // render into texTarget
   }
