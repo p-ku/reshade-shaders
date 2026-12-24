@@ -23,7 +23,6 @@ ui_max = 32u;
 float3 applyChromaticAberration(float2 uv, float2 viewCoord,
                                 float2 viewProportions, float radius,
                                 float noise) {
-
   float blue_radius = cos(radius * CaIntensity);
   float2 view_range = viewCoord * blue_radius - viewCoord;
   float2 uv_delta = view_range / viewProportions / samples;
@@ -32,18 +31,17 @@ float3 applyChromaticAberration(float2 uv, float2 viewCoord,
   float spectrum_pos = spectrum_delta * noise;
   float3 filter_sum = float3(0f, 0f, 0f);
   float3 sum = float3(0f, 0f, 0f);
-
   for (uint i = 0; i < samples; i++) {
     float3 spectrum_filter;
     float a = min(-6f * abs(spectrum_pos - 0.5) + 3f, 1f);
     spectrum_filter.r = a * saturate(-6f * spectrum_pos + 3f);
     spectrum_filter.g = saturate(-6f * abs(spectrum_pos - 0.5) + 2f);
     spectrum_filter.b = a * saturate(6f * (spectrum_pos - 1f) + 3f);
-    sum += tex2D(BackBuffer, sample_uv).rgb * spectrum_filter;
+    sum +=
+        tex2Dlod(BackBuffer, float4(sample_uv, 0.0, 0.0)).rgb * spectrum_filter;
     filter_sum += spectrum_filter;
     spectrum_pos += spectrum_delta;
     sample_uv += uv_delta;
   }
-
-  return float3(sum / filter_sum);
+  return sum / filter_sum;
 }
