@@ -23,9 +23,19 @@
 #endif
 #if FILM_GRAIN
 #include "pkuFilmGrain.fxh"
+#ifndef THREE_CHANNEL_GRAIN
+#define THREE_CHANNEL_GRAIN 1
+#endif
 #endif
 
-#if CHROMATIC_ABERRATION
+#if CHROMATIC_ABERRATION | (FILM_GRAIN & !THREE_CHANNEL_GRAIN)
+#if defined(__RENDERER__) && (__RENDERER__ < 0xa000)
+float WhiteNoise1(float2 p2, float seed) {
+  float3 p3 = frac(float3(p2, seed) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return frac((p3.x + p3.y) * p3.z);
+}
+#else
 uint pcg(uint v) {
   uint state = v * 747796405u + 2891336453u;
   uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
@@ -38,7 +48,15 @@ float WhiteNoise1(float2 p, uint seed) {
   return float(h >> 8u) * (1.0 / 16777216.0);
 }
 #endif
-#if FILM_GRAIN
+#endif
+#if THREE_CHANNEL_GRAIN
+#if defined(__RENDERER__) && (__RENDERER__ < 0xa000)
+float3 WhiteNoise3(float2 p2, float seed) {
+  float3 p3 = frac(float3(p2, seed) * float3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yxz + 33.33);
+  return frac((p3.xxy + p3.yxx) * p3.zxy);
+}
+#else
 uint3 pcg3d(uint3 v) {
   v = v * 1664525u + 1013904223u;
 
@@ -59,6 +77,7 @@ float3 WhiteNoise3(float2 p, uint seed) {
   uint3 q = pcg3d(uint3(asuint(p), seed));
   return float3(q >> 8u) * (1.0 / 16777216.0);
 }
+#endif
 #endif
 float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
                   float2 viewCoord : TEXCOORD1)
@@ -99,7 +118,11 @@ float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
 #endif
 
 #if FILM_GRAIN
-  float3 film_noise = WhiteNoise3(pos.xy, framecount);
+#if THREE_CHANNEL_GRAIN
+  float3 film_noise = WhiteNoise3(pos.xy, framecount) * 2f - 1f;
+#else
+  float3 film_noise = WhiteNoise1(pos.xy, framecount) * 2f - 1f;
+#endif
   display = applyFilmGrain(display, film_noise);
 #endif
 

@@ -9,9 +9,6 @@
 #ifndef LUT_SIZE
 #define LUT_SIZE 128
 #endif
-#ifndef DX9_MODE
-#define DX9_MODE 0
-#endif
 
 uniform float ScreenDistance < ui_type = "slider";
 ui_label = "Distance";
@@ -243,7 +240,7 @@ float3 applyBorder(float3 color, float2 viewCoordDistort) {
 float PS_Texture_Gen(float4 pos : SV_POSITION, float2 uv : TEXCOORD)
     : SV_Target {
   float2 viewProp = normalize(BUFFER_SCREEN_SIZE);
-#if DX9_MODE
+#if defined(__RENDERER__) && (__RENDERER__ < 0xa000)
   float radius = (pos.y + pos.x / (LUT_SIZE - 1f)) / LUT_SIZE;
 #else
   float radius = (-0.5f + pos.y + pos.x / (LUT_SIZE - 1f)) / LUT_SIZE;
