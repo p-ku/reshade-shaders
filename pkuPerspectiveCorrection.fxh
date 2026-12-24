@@ -30,14 +30,15 @@ ui_max = 200f;
 ui_category = "Perspective Correction";
 > = 27f;
 
-uniform uint GameFov < ui_type = "slider";
+uniform float GameFov < ui_type = "slider";
 ui_units = "°";
 ui_label = "FOV";
 ui_tooltip = "Should match in-game FOV value.";
-ui_min = 1u;
-ui_max = 160u;
+ui_step = 1f;
+ui_min = 1f;
+ui_max = 160f;
 ui_category = "Perspective Correction";
-> = 75u;
+> = 75f;
 
 uniform uint FovType < ui_type = "combo";
 ui_label = "FOV Type";
@@ -182,8 +183,9 @@ float getOmega(float2 viewProp) {
 }
 
 float getFs(float omega) {
-  return omega * (ZoomFactor * cot(fastRadians(float(GameFov))));
+  return omega * (ZoomFactor * cot(fastRadians(GameFov)));
 }
+
 float getFa(float omega, float2 viewProp) {
   float dim = getPhysicalDimension(viewProp);
   float realHalfRads = atan(0.5 * dim / ScreenDistance);
@@ -198,7 +200,7 @@ float calculateCorrection(float radius, float2 viewProp, float omega,
 float applyPerspectiveCorrection(float2 pos, float radius, float2 viewProp,
                                  out float fs) {
   float omega = getOmega(viewProp);
-  fs = omega * (ZoomFactor * cot(fastRadians(float(GameFov))));
+  fs = getFs(omega);
   float total_pixels = LUT_SIZE * LUT_SIZE;
   float pixel_index = radius * (total_pixels - 1f);
   float row = floor(pixel_index / LUT_SIZE);
@@ -254,8 +256,7 @@ void sopt_VS_PS_Texture_Gen(in uint id : SV_VertexID,
                             nointerpolation out float4 sopt_f0 : TEXCOORD2) {
   pku_VS(id, pos, uv, viewCoord);
   sopt_f0 = 0.0;
-  sopt_f0.x = ZoomFactor * (cos(float(GameFov) * 0.008726646) /
-                            sin(float(GameFov) * 0.008726646));
+  sopt_f0.x = ZoomFactor * cot(fastRadians(GameFov));
 }
 
 float PS_Texture_Gen(float4 pos : SV_POSITION, float2 uv : TEXCOORD,
