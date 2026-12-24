@@ -103,10 +103,16 @@ texture2D PCTex < pooled = true;
 
 sampler2D PCSamp { Texture = PCTex; };
 
+float cot(float x) { return cos(x) / sin(x); }
+
+float fastRadians(float degrees) { return degrees * 0.008726646; }
+
 float getPhysicalDimension(float2 aspect_ratio) {
   float value;
   if (FovType < 2) {
-    float factor = ScreenDiagonal / sqrt(dot(aspect_ratio, aspect_ratio));
+    // float factor = ScreenDiagonal / sqrt(dot(aspect_ratio, aspect_ratio));
+    // sopt: within budget, cost 56 -> 36, dxbc 5 -> 5
+    float factor = ScreenDiagonal * rsqrt(dot(aspect_ratio, aspect_ratio));
     float2 dims = factor * aspect_ratio;
     if (FovType == 0) {
       value = dims.x;
@@ -176,13 +182,12 @@ float getOmega(float2 viewProp) {
 }
 
 float getFs(float omega) {
-  float gameHalfRads = 0.5 * radians(GameFov);
-  return ZoomFactor * omega / tan(gameHalfRads);
+  return omega * (ZoomFactor * cot(fastRadians(float(GameFov))));
 }
 float getFa(float omega, float2 viewProp) {
   float dim = getPhysicalDimension(viewProp);
   float realHalfRads = atan(0.5 * dim / ScreenDistance);
-  return omega / tan(realHalfRads);
+  return omega * cot(realHalfRads);
 }
 float calculateCorrection(float radius, float2 viewProp, float omega,
                           float fs) {
@@ -193,7 +198,7 @@ float calculateCorrection(float radius, float2 viewProp, float omega,
 float applyPerspectiveCorrection(float2 pos, float radius, float2 viewProp,
                                  out float fs) {
   float omega = getOmega(viewProp);
-  fs = getFs(omega);
+  fs = omega * (ZoomFactor * cot(fastRadians(float(GameFov))));
   float total_pixels = LUT_SIZE * LUT_SIZE;
   float pixel_index = radius * (total_pixels - 1f);
   float row = floor(pixel_index / LUT_SIZE);
@@ -233,8 +238,10 @@ float3 applyBorder(float3 color, float2 viewCoordDistort) {
   // Outside border mask with anti-aliasing
   float2 absDistort = abs(viewCoordDistort);
 
-  float borderMask = GetBorderMask(viewCoordDistort);
-  return lerp(color, float3(0f, 0f, 0f), borderMask);
+  //   float borderMask = GetBorderMask(viewCoordDistort);
+  // return lerp(color, float3(0f, 0f, 0f), borderMask);
+  // sopt: within budget, cost 24 -> 15, tail 24 -> 12, dxbc 4 -> 4
+  return mad(-color, GetBorderMask(viewCoordDistort), color);
 }
 
 float PS_Texture_Gen(float4 pos : SV_POSITION, float2 uv : TEXCOORD)

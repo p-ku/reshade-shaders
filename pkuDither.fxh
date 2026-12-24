@@ -24,20 +24,18 @@ sampler Noise_Sampler {
   AddressV = REPEAT;
 };
 
-float4 triangle(float4 noise) {
-  return sign(noise) * (1f - sqrt(1f - abs(noise)));
+float3 fastSign(float3 x) {
+  return mad(saturate(mad(x, 1e+38, 0.5)), 2.0, -1.0);
 }
+
+float fastSign(float x) { return mad(saturate(mad(x, 1e+38, 0.5)), 2.0, -1.0); }
 
 float3 triangle(float3 noise) {
-  return sign(noise) * (1f - sqrt(1f - abs(noise)));
-}
-
-float2 triangle(float2 noise) {
-  return sign(noise) * (1f - sqrt(1f - abs(noise)));
+  return fastSign(noise) * (1.0 - sqrt(1.0 - abs(noise)));
 }
 
 float triangle(float noise) {
-  return sign(noise) * (1f - sqrt(1f - abs(noise)));
+  return fastSign(noise) * (1.0 - sqrt(1.0 - abs(noise)));
 }
 
 float3 applyDither(float3 color, uint2 pixelPos) {
