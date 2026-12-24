@@ -25,15 +25,41 @@
 #include "pkuFilmGrain.fxh"
 #endif
 
-#if CHROMATIC_ABERRATION | FILM_GRAIN
-uniform float timer < source = "timer";
-> ;
+#if CHROMATIC_ABERRATION
+uint pcg(uint v) {
+  uint state = v * 747796405u + 2891336453u;
+  uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return (word >> 22u) ^ word;
+}
 
-float nrand(float2 seed) {
-  return frac(sin(dot(seed, float2(12.9898, 78.233))) * 43758.5453);
+float WhiteNoise1(float2 p, uint seed) {
+  uint2 q = asuint(p);
+  uint h = pcg(q.x ^ pcg(q.y ^ pcg(seed)));
+  return float(h >> 8u) * (1.0 / 16777216.0);
 }
 #endif
+#if FILM_GRAIN
+uint3 pcg3d(uint3 v) {
+  v = v * 1664525u + 1013904223u;
 
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+
+  v ^= v >> 16u;
+
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+
+  return v;
+}
+
+float3 WhiteNoise3(float2 p, uint seed) {
+  uint3 q = pcg3d(uint3(asuint(p), seed));
+  return float3(q >> 8u) * (1.0 / 16777216.0);
+}
+#endif
 float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
                   float2 viewCoord : TEXCOORD1)
     : SV_Target {
@@ -48,15 +74,11 @@ float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
   float2 viewCoordDistort = modRad * normalize(viewCoord) / viewProp;
   float2 uv_distort = 0.5f * viewCoordDistort + 0.5f;
 #endif
-#if CHROMATIC_ABERRATION | FILM_GRAIN
-  float seconds = timer * 0.001;
-#endif
-
 #if CHROMATIC_ABERRATION
   float white_noise = 0.5;
 
   if (jitter) {
-    white_noise = nrand(uv + frac(seconds));
+    white_noise = WhiteNoise1(pos.xy, framecount);
   }
 #if PERSPECTIVE_CORRECTION
   float3 display = applyChromaticAberration(uv_distort, viewCoord, viewProp,
@@ -77,7 +99,7 @@ float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
 #endif
 
 #if FILM_GRAIN
-  float film_noise = triangle(nrand(uv + frac(seconds + 0.5)) * 2f - 1f);
+  float3 film_noise = WhiteNoise3(pos.xy, framecount);
   display = applyFilmGrain(display, film_noise);
 #endif
 
