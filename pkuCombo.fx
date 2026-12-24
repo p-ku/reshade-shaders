@@ -123,7 +123,7 @@ float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
 #else
   float film_noise = WhiteNoise1(pos.xy, framecount) * 2f - 1f;
 #endif
-  display = applyFilmGrain(display, film_noise);
+  display = applyFilmGrain(display, triangle(film_noise));
 #endif
 
 #if PERSPECTIVE_CORRECTION
