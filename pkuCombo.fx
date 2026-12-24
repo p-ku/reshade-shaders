@@ -121,7 +121,7 @@ float3 PS_Effects(float4 pos : SV_Position, float2 uv : TEXCOORD0,
 #if THREE_CHANNEL_GRAIN
   float3 film_noise = WhiteNoise3(pos.xy, framecount) * 2f - 1f;
 #else
-  float3 film_noise = WhiteNoise1(pos.xy, framecount) * 2f - 1f;
+  float film_noise = WhiteNoise1(pos.xy, framecount) * 2f - 1f;
 #endif
   display = applyFilmGrain(display, film_noise);
 #endif
